@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Produksi Pertanian & ML</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-success mb-4 shadow-sm">
+    <div class="container">
+        <span class="navbar-brand mb-0 h1">🌾 Sistem Analisis Produksi Pertanian & Prediksi Panen</span>
+        <span class="badge bg-light text-success fs-6">Total Dataset: {{ total_data }} Baris</span>
+    </div>
+</nav>
+
+<div class="container">
+
+    <!-- BAGIAN 1: VISUALISASI DATA (4 GRAFIK) -->
+    <h4 class="mb-3 text-success fw-bold">1. Visualisasi Data Produksi Pertanian</h4>
+    <div class="row g-4 mb-5">
+        <!-- Bar Chart -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Total Hasil Panen per Komoditas (Bar Chart)</div>
+                <div class="card-body">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Pie Chart -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Proporsi Hasil Panen per Wilayah (Pie Chart)</div>
+                <div class="card-body">
+                    <div style="max-height: 300px; display: flex; justify-content: center;">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Line Chart -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Tren Rata-Rata Panen per Tahun (Line Chart)</div>
+                <div class="card-body">
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Histogram -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white fw-bold">Distribusi Frekuensi Hasil Panen (Histogram)</div>
+                <div class="card-body">
+                    <canvas id="histChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BAGIAN 2: PENERAPAN MACHINE LEARNING -->
+    <h4 class="mb-3 text-success fw-bold">2. Prediksi Hasil Panen (Random Forest vs XGBoost)</h4>
+    <div class="card shadow-sm mb-5 border-success">
+        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span>Perbandingan Model Ensemble</span>
+            <div>
+                <span class="badge bg-light text-dark me-2">Random Forest: R² {{ metrics.rf_r2 }}% (RMSE: {{ metrics.rf_rmse }})</span>
+                <span class="badge bg-warning text-dark">XGBoost: R² {{ metrics.xgb_r2 }}% (RMSE: {{ metrics.xgb_rmse }})</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <form id="predictForm" class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label">Komoditas</label>
+                    <select id="pred_komoditas" class="form-select" required>
+                        <option value="Padi">Padi</option>
+                        <option value="Jagung">Jagung</option>
+                        <option value="Kedelai">Kedelai</option>
+                        <option value="Cabai">Cabai</option>
+                        <option value="Bawang Merah">Bawang Merah</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Wilayah</label>
+                    <select id="pred_wilayah" class="form-select" required>
+                        <option value="Cirebon">Cirebon</option>
+                        <option value="Indramayu">Indramayu</option>
+                        <option value="Majalengka">Majalengka</option>
+                        <option value="Kuningan">Kuningan</option>
+                        <option value="Subang">Subang</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Tahun</label>
+                    <input type="number" id="pred_tahun" class="form-control" value="2025" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Luas Lahan (Ha)</label>
+                    <input type="number" step="0.1" id="pred_luas" class="form-control" value="10" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Total Pupuk (Kg)</label>
+                    <input type="number" step="1" id="pred_pupuk" class="form-control" value="2000" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Curah Hujan (mm)</label>
+                    <input type="number" step="1" id="pred_hujan" class="form-control" value="250" required>
+                </div>
+                <div class="col-12 d-flex align-items-center gap-3 mt-3 flex-wrap">
+                    <button type="submit" class="btn btn-success px-4">Prediksi Sekarang</button>
+                    <div id="hasilPrediksiBox" class="d-flex gap-3 d-none">
+                        <div class="alert alert-primary mb-0 py-2">
+                            🌲 Random Forest: <strong id="nilaiPrediksiRF" class="fs-5">0</strong> <strong>Ton</strong>
+                        </div>
+                        <div class="alert alert-warning mb-0 py-2">
+                            ⚡ XGBoost: <strong id="nilaiPrediksiXGB" class="fs-5">0</strong> <strong>Ton</strong>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- BAGIAN 3: CRUD DATA PERTANIAN -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="text-success fw-bold mb-0">3. Manajemen Data Produksi (20 Data Terbaru)</h4>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">+ Tambah Data Baru</button>
+    </div>
+
+    <div class="card shadow-sm mb-5">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0 align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Komoditas</th>
+                        <th>Wilayah</th>
+                        <th>Tahun</th>
+                        <th>Luas (Ha)</th>
+                        <th>Pupuk (Kg)</th>
+                        <th>Hujan (mm)</th>
+                        <th>Panen (Ton)</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in records %}
+                    <tr>
+                        <td>{{ row.id }}</td>
+                        <td><span class="badge bg-success">{{ row.komoditas }}</span></td>
+                        <td>{{ row.wilayah }}</td>
+                        <td>{{ row.tahun }}</td>
+                        <td>{{ row.luas_lahan }}</td>
+                        <td>{{ row.pupuk }}</td>
+                        <td>{{ row.curah_hujan }}</td>
+                        <td class="fw-bold">{{ row.hasil_panen }}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-warning btn-edit"
+                                data-bs-toggle="modal" 
+                                data-bs-target="#editModal"
+                                data-id="{{ row.id }}"
+                                data-komoditas="{{ row.komoditas }}"
+                                data-wilayah="{{ row.wilayah }}"
+                                data-tahun="{{ row.tahun }}"
+                                data-luas="{{ row.luas_lahan }}"
+                                data-pupuk="{{ row.pupuk }}"
+                                data-hujan="{{ row.curah_hujan }}"
+                                data-panen="{{ row.hasil_panen }}">
+                                Edit
+                            </button>
+                            <a href="/delete/{{ row.id }}" class="btn btn-sm btn-danger" onclick="return confirm('Yakin ingin menghapus data ID {{ row.id }}?')">Hapus</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- SATU MODAL EDIT DINAMIS (DI LUAR TABEL) -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="editForm" method="POST" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Data Produksi #<span id="editTitleId"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label>Komoditas</label>
+                    <select name="komoditas" id="edit_komoditas" class="form-select" required>
+                        <option value="Padi">Padi</option>
+                        <option value="Jagung">Jagung</option>
+                        <option value="Kedelai">Kedelai</option>
+                        <option value="Cabai">Cabai</option>
+                        <option value="Bawang Merah">Bawang Merah</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label>Wilayah</label>
+                    <select name="wilayah" id="edit_wilayah" class="form-select" required>
+                        <option value="Cirebon">Cirebon</option>
+                        <option value="Indramayu">Indramayu</option>
+                        <option value="Majalengka">Majalengka</option>
+                        <option value="Kuningan">Kuningan</option>
+                        <option value="Subang">Subang</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label>Tahun</label>
+                    <input type="number" name="tahun" id="edit_tahun" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Luas Lahan (Ha)</label>
+                    <input type="number" step="0.01" name="luas_lahan" id="edit_luas" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Pupuk (Kg)</label>
+                    <input type="number" step="0.01" name="pupuk" id="edit_pupuk" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Curah Hujan (mm)</label>
+                    <input type="number" step="0.01" name="curah_hujan" id="edit_hujan" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Hasil Panen (Ton)</label>
+                    <input type="number" step="0.01" name="hasil_panen" id="edit_panen" class="form-control" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-warning">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Tambah Data -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="/add" method="POST" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Tambah Data Produksi Pertanian</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label>Komoditas</label>
+                    <select name="komoditas" class="form-select" required>
+                        <option value="Padi">Padi</option>
+                        <option value="Jagung">Jagung</option>
+                        <option value="Kedelai">Kedelai</option>
+                        <option value="Cabai">Cabai</option>
+                        <option value="Bawang Merah">Bawang Merah</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label>Wilayah</label>
+                    <select name="wilayah" class="form-select" required>
+                        <option value="Cirebon">Cirebon</option>
+                        <option value="Indramayu">Indramayu</option>
+                        <option value="Majalengka">Majalengka</option>
+                        <option value="Kuningan">Kuningan</option>
+                        <option value="Subang">Subang</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label>Tahun</label>
+                    <input type="number" name="tahun" class="form-control" value="2025" required>
+                </div>
+                <div class="mb-2">
+                    <label>Luas Lahan (Ha)</label>
+                    <input type="number" step="0.01" name="luas_lahan" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Pupuk (Kg)</label>
+                    <input type="number" step="0.01" name="pupuk" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Curah Hujan (mm)</label>
+                    <input type="number" step="0.01" name="curah_hujan" class="form-control" required>
+                </div>
+                <div class="mb-2">
+                    <label>Hasil Panen (Ton)</label>
+                    <input type="number" step="0.01" name="hasil_panen" class="form-control" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-primary">Tambah Data</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // 1. RENDER BAR CHART
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ bar_labels | tojson }},
+            datasets: [{
+                label: 'Total Panen (Ton)',
+                data: {{ bar_values | tojson }},
+                backgroundColor: ['#198754', '#ffc107', '#0dcaf0', '#dc3545', '#6f42c1']
+            }]
+        }
+    });
+
+    // 2. RENDER PIE CHART
+    new Chart(document.getElementById('pieChart'), {
+        type: 'pie',
+        data: {
+            labels: {{ pie_labels | tojson }},
+            datasets: [{
+                data: {{ pie_values | tojson }},
+                backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#fd7e14', '#20c997']
+            }]
+        }
+    });
+
+    // 3. RENDER LINE CHART
+    new Chart(document.getElementById('lineChart'), {
+        type: 'line',
+        data: {
+            labels: {{ line_labels | tojson }},
+            datasets: [{
+                label: 'Rata-rata Hasil Panen (Ton)',
+                data: {{ line_values | tojson }},
+                borderColor: '#198754',
+                backgroundColor: 'rgba(25, 135, 84, 0.2)',
+                fill: true,
+                tension: 0.3
+            }]
+        }
+    });
+
+    // 4. RENDER HISTOGRAM (Menggunakan Bar Chart tanpa jarak antar batang)
+    new Chart(document.getElementById('histChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ hist_labels | tojson }},
+            datasets: [{
+                label: 'Frekuensi (Jumlah Data)',
+                data: {{ hist_values | tojson }},
+                backgroundColor: '#0d6efd',
+                barPercentage: 1.0,
+                categoryPercentage: 1.0
+            }]
+        },
+        options: {
+            scales: {
+                x: { title: { display: true, text: 'Interval Hasil Panen (Ton)' } },
+                y: { title: { display: true, text: 'Jumlah Kejadian' } }
+            }
+        }
+    });
+
+    // 5. HANDLE PREDIKSI MACHINE LEARNING (RANDOM FOREST & XGBOOST)
+    document.getElementById('predictForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const payload = {
+            komoditas: document.getElementById('pred_komoditas').value,
+            wilayah: document.getElementById('pred_wilayah').value,
+            tahun: document.getElementById('pred_tahun').value,
+            luas_lahan: document.getElementById('pred_luas').value,
+            pupuk: document.getElementById('pred_pupuk').value,
+            curah_hujan: document.getElementById('pred_hujan').value
+        };
+
+        const response = await fetch('/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        document.getElementById('nilaiPrediksiRF').innerText = result.prediksi_rf;
+        document.getElementById('nilaiPrediksiXGB').innerText = result.prediksi_xgb;
+        document.getElementById('hasilPrediksiBox').classList.remove('d-none');
+    });
+    
+    // 6. HANDLE TOMBOL EDIT DINAMIS
+    document.querySelectorAll('.btn-edit').forEach(button => {
+        button.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            
+            // Ubah action form sesuai ID baris yang diklik
+            document.getElementById('editForm').action = `/update/${id}`;
+            document.getElementById('editTitleId').innerText = id;
+            
+            // Isi nilai input di dalam modal
+            document.getElementById('edit_komoditas').value = this.getAttribute('data-komoditas');
+            document.getElementById('edit_wilayah').value = this.getAttribute('data-wilayah');
+            document.getElementById('edit_tahun').value = this.getAttribute('data-tahun');
+            document.getElementById('edit_luas').value = this.getAttribute('data-luas');
+            document.getElementById('edit_pupuk').value = this.getAttribute('data-pupuk');
+            document.getElementById('edit_hujan').value = this.getAttribute('data-hujan');
+            document.getElementById('edit_panen').value = this.getAttribute('data-panen');
+        });
+    });
+</script>
+</body>
+</html>
